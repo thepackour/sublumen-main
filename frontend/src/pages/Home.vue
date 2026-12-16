@@ -1,20 +1,14 @@
 <template>
   <div class="home">
-    <DeskScene />
+    <HeroScene />
   </div>
 </template>
 
 <script>
-import DeskScene from '../components/DeskScene.vue';
+import HeroScene from '../components/HeroScene.vue';
 
 export default {
   name: 'HomePage',
-  components: { DeskScene },
+  components: { HeroScene },
 };
 </script>
-
-<style scoped>
-.home {
-  min-height: 100vh;
-}
-</style>
