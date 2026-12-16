@@ -394,7 +394,6 @@ _mw = scr.evaluated_get(_dg).matrix_world.copy()
 scr_c = sum((_mw @ v.co for v in scr.data.vertices), Vector()) / len(scr.data.vertices)
 scr_n = (_mw.to_quaternion() @ Vector((0, 0, 1))).normalized()
 scr_up = (_mw.to_quaternion() @ Vector((0, 1, 0))).normalized()
-print('SCR', scr_c, scr_n)
 
 def pose_laptop():
     d = 0.30 if W >= H else 0.52
