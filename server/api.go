@@ -62,6 +62,7 @@ NewHandler 가 만드는 API. 응답은 모두 { "message": "...", "data": ... }
 	POST   /api/posts                       작성   ┐
 	PATCH  /api/posts/{id}                  수정   │
 	DELETE /api/posts/{id}                  삭제   ├ X-Admin-Token 필요
+	POST   /api/auth/check                  토큰 확인 (204)
 	GET    /api/topics                      주제 목록
 	POST   /api/topics                      주제 추가
 	PATCH  /api/topics/{slug}               이름·순서·slug 변경
@@ -185,6 +186,10 @@ func NewHandler(s *Store, cfg Config) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	// 토큰이 맞는지만 확인 (글쓰기 화면이 처음 토큰을 받을 때). withAdmin 을 통과하면 204.
+	mux.HandleFunc("POST /api/auth/check", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, "ok", nil)
 	})

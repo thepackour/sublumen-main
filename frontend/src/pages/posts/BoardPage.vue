@@ -35,7 +35,7 @@
 
     <!-- 주제를 고르면 게시판이 어두워지고 줄 노트가 덮인다 -->
     <transition name="dim">
-      <div v-if="topic" class="dim" @click.self="close">
+      <div v-if="topic" class="dim" @click.self="writing || close()">
         <router-view v-slot="{ Component, route }">
           <transition name="paper" mode="out-in">
             <component :is="Component" :key="route.fullPath" />
@@ -86,8 +86,14 @@ export default {
         .map((t, i) => ({ ...t, label: t.name, slot: i, ...this.slots[i] }))
         .filter((s) => s.matrix);
     },
+    // 게시판 위에 노트가 열려 있으면 그 이름 (주제 slug, 또는 write/edit). 게시판만 볼 때는 null
     topic() {
-      return this.$route.params.topic || null;
+      if (this.$route.name === 'board') return null;
+      return this.$route.params.topic || this.$route.name;
+    },
+    // 글쓰기 중에는 바깥 클릭이나 Esc 로 닫지 않는다
+    writing() {
+      return this.$route.name === 'write' || this.$route.name === 'edit';
     },
   },
   async created() {
@@ -103,7 +109,7 @@ export default {
   },
   mounted() {
     this.onKey = (e) => {
-      if (e.key === 'Escape' && this.topic) this.close();
+      if (e.key === 'Escape' && this.topic && !this.writing) this.close();
     };
     window.addEventListener('keydown', this.onKey);
   },

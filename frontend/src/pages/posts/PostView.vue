@@ -8,6 +8,7 @@
       <p class="meta">
         <span>{{ date(post.createdAt) }}</span>
         <span>조회 {{ post.views }}</span>
+        <router-link v-if="canWrite" :to="`/posts/${topic}/${post.id}/edit`" class="edit">수정</router-link>
       </p>
 
       <div class="body" v-html="html"></div>
@@ -34,13 +35,14 @@ import NotePaper from './NotePaper.vue';
 import { getPost, listPosts } from '../../api/posts';
 import { fetchTopics } from '../../api/topics';
 import { formatDate } from '../../utils/quad';
+import { hasToken } from '../../api/admin';
 import { renderMarkdown } from '../../utils/markdown';
 
 export default {
   name: 'PostView',
   components: { NotePaper },
   data() {
-    return { topics: [], post: null, others: [], error: '' };
+    return { topics: [], post: null, others: [], error: '', canWrite: hasToken() };
   },
   computed: {
     topic() {
@@ -111,6 +113,14 @@ export default {
 .meta span + span::before {
   content: '·';
   margin: 0 8px;
+}
+.meta .edit {
+  margin-left: 14px;
+  color: #8c8272;
+  text-decoration: none;
+}
+.meta .edit:hover {
+  color: #1f4b8f;
 }
 .tags {
   margin: var(--line) 0 0;

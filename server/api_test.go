@@ -80,6 +80,9 @@ func TestWritesNeedToken(t *testing.T) {
 	want(t, call(t, h, "POST", "/api/posts", body, "wrong"), 401)
 	want(t, call(t, h, "DELETE", "/api/posts/1", "", ""), 401)
 
+	want(t, call(t, h, "POST", "/api/auth/check", "", "wrong"), 401)
+	want(t, call(t, h, "POST", "/api/auth/check", "", testToken), 204)
+
 	open := newTestServer(t, "") // 토큰을 설정하지 않으면 쓰기를 모두 막는다
 	want(t, call(t, open, "POST", "/api/topics", `{"slug":"x","name":"x"}`, ""), 401)
 }
@@ -144,6 +147,7 @@ func TestBadRequests(t *testing.T) {
 func TestTopics(t *testing.T) {
 	h := newTestServer(t, testToken)
 	want(t, call(t, h, "POST", "/api/topics", `{"slug":"책","name":"책"}`, testToken), 400)
+	want(t, call(t, h, "POST", "/api/topics", `{"slug":"write","name":"글쓰기"}`, testToken), 400)
 	c := call(t, h, "POST", "/api/topics", `{"slug":"book","name":"책"}`, testToken)
 	want(t, c, 201)
 	if data[Topic](t, c).SortOrder != 4 {
