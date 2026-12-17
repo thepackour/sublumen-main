@@ -1,0 +1,80 @@
+# main 에 프론트엔드가 바뀌면 빌드해서 서버의 ~/sublumen/main 으로 올린다.
+# 프록시(nginx)가 이 폴더를 /srv/sites/main 으로 읽기 전용 마운트해서 sublumen.xyz 로 서빙한다.
+#
+# 필요한 GitHub Secrets
+#   DEPLOY_HOST      서버 주소
+#   DEPLOY_USER      접속 사용자
+#   DEPLOY_SSH_KEY   접속용 개인키 (공개키는 서버 ~/.ssh/authorized_keys 에)
+# SSH 포트는 22
+name: Frontend Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main-site
+  cancel-in-progress: false
+
+env:
+  REMOTE_DIR: sublumen/main   # 홈 디렉터리 기준
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_PORT: '22'
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<CFG
+          Host deploy
+            HostName $SSH_HOST
+            Port ${SSH_PORT:-22}
+            User ${{ secrets.DEPLOY_USER }}
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+          CFG
+
+      # 해시가 붙은 에셋을 먼저 올리고 index.html 을 마지막에 바꿔서,
+      # 배포 중에 들어온 방문자가 없는 파일을 요청하지 않게 한다.
+      # 폴더 자체를 갈아끼우면 nginx 컨테이너의 바인드 마운트가 끊기므로 안에서만 동기화한다.
+      - name: Upload
+        run: |
+          ssh deploy "mkdir -p ~/$REMOTE_DIR"
+          rsync -rlz --checksum --exclude index.html frontend/dist/ "deploy:~/$REMOTE_DIR/"
+          rsync -rlz --checksum frontend/dist/index.html "deploy:~/$REMOTE_DIR/index.html"
+          rsync -rlz --checksum --delete frontend/dist/ "deploy:~/$REMOTE_DIR/"
+
+      - name: Check
+        run: |
+          sleep 2
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://sublumen.xyz/)
+          echo "https://sublumen.xyz/ -> $code"
+          test "$code" = 200
