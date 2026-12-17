@@ -1,0 +1,89 @@
+# main 에 블로그 API(server/)가 바뀌면 테스트 → 서버 CPU 에 맞게 빌드 → ~/sublumen/api 로 올리고 컨테이너를 다시 띄운다.
+# 서버에서는 Go 를 컴파일하지 않는다. 바이너리 하나를 alpine 이미지에 넣기만 한다.
+#
+# 필요한 GitHub Secrets (프론트 배포와 같다): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY
+# 관리자 토큰(ADMIN_TOKEN)은 GitHub 에 두지 않고 서버 ~/sublumen/api/.env 에만 둔다.
+# 처음 배포할 때 .env 가 없으면 서버에서 무작위 토큰을 만들어 넣는다.
+name: Backend Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/backend-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+env:
+  REMOTE_DIR: sublumen/api   # 홈 디렉터리 기준
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Test
+        working-directory: server
+        run: go test ./...
+
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_PORT: '22'
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<CFG
+          Host deploy
+            HostName $SSH_HOST
+            Port ${SSH_PORT:-22}
+            User ${{ secrets.DEPLOY_USER }}
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+          CFG
+
+      # Oracle 무료 서버는 AMD(x86_64) 또는 Ampere(aarch64) 라서 서버에 물어보고 맞춰 빌드한다
+      - name: Build for the server's CPU
+        working-directory: server
+        run: |
+          case "$(ssh deploy uname -m)" in
+            x86_64) arch=amd64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) echo "모르는 CPU: $(ssh deploy uname -m)"; exit 1 ;;
+          esac
+          echo "GOARCH=$arch"
+          CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags="-s -w" -o deploy/sublumen-api .
+
+      - name: Upload and restart
+        run: |
+          ssh deploy "mkdir -p ~/$REMOTE_DIR"
+          rsync -rlz --checksum server/deploy/ "deploy:~/$REMOTE_DIR/"
+          ssh deploy "cd ~/$REMOTE_DIR && \
+            if [ ! -f .env ]; then umask 077; echo \"ADMIN_TOKEN=\$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')\" > .env; echo '.env 에 새 관리자 토큰을 만들었습니다'; fi && \
+            docker compose up -d --build --remove-orphans && docker image prune -f >/dev/null"
+
+      - name: Check
+        run: |
+          for i in 1 2 3 4 5; do
+            if ssh deploy "docker exec sublumen-api wget -qO- http://localhost:8080/api/health" ; then break; fi
+            [ "$i" = 5 ] && exit 1
+            sleep 2
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://sublumen.xyz/api/health)
+          echo "https://sublumen.xyz/api/health -> $code"
+          [ "$code" = 200 ] || echo "::warning::컨테이너는 떴지만 nginx 에서 /api 가 아직 연결되지 않았습니다 (conf.d/sublumen.xyz.conf 의 location /api/ 확인)"

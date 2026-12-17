@@ -1,0 +1,24 @@
+# sublumen.xyz 블로그 API. 서버 위치: ~/sublumen/api
+# 프록시(nginx)가 외부 네트워크 `web` 에서 컨테이너 이름 sublumen-api 로 찾아온다 (/api/ → :8080).
+#
+# 처음 한 번: 같은 폴더에 .env 를 만들고 관리자 토큰을 넣는다
+#   echo "ADMIN_TOKEN=$(openssl rand -hex 32)" > .env && chmod 600 .env
+services:
+  api:
+    build: .
+    image: sublumen-api:latest
+    container_name: sublumen-api
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - api-data:/data          # SQLite 파일 (글이 여기 저장된다)
+    mem_limit: 128m
+    networks:
+      - web
+
+volumes:
+  api-data:
+
+networks:
+  web:
+    external: true
