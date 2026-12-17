@@ -2,10 +2,10 @@
 # 프록시(nginx)가 이 폴더를 /srv/sites/main 으로 읽기 전용 마운트해서 sublumen.xyz 로 서빙한다.
 #
 # 필요한 GitHub Secrets
-#   SSH_HOST         서버 주소
-#   SSH_USER         접속 사용자
-#   SSH_PRIVATE_KEY  접속용 개인키 (공개키는 서버 ~/.ssh/authorized_keys 에)
-#   SSH_PORT         (선택) 기본 22
+#   DEPLOY_HOST      서버 주소
+#   DEPLOY_USER      접속 사용자
+#   DEPLOY_SSH_KEY   접속용 개인키 (공개키는 서버 ~/.ssh/authorized_keys 에)
+# SSH 포트는 22
 name: Frontend Deploy
 
 on:
@@ -45,9 +45,9 @@ jobs:
 
       - name: Set up SSH
         env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_PORT: '22'
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
@@ -57,7 +57,7 @@ jobs:
           Host deploy
             HostName $SSH_HOST
             Port ${SSH_PORT:-22}
-            User ${{ secrets.SSH_USER }}
+            User ${{ secrets.DEPLOY_USER }}
             IdentityFile ~/.ssh/id_deploy
             IdentitiesOnly yes
           CFG
