@@ -642,5 +642,8 @@ elif MODE == 'clip':
         piv.keyframe_insert('rotation_euler', frame=26)
         piv.rotation_euler = (0, math.radians(-178), 0)
         piv.keyframe_insert('rotation_euler', frame=42)
+    # CLIP_END=12 처럼 주면 앞부분만 다시 렌더한다 (뒷부분은 예전 프레임을 재사용할 때)
+    if os.environ.get('CLIP_END'):
+        scene.frame_end = min(scene.frame_end, int(os.environ['CLIP_END']))
     bpy.ops.render.render(animation=True)
 print('done', MODE, OUT)

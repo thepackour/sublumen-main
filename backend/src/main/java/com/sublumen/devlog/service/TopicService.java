@@ -15,8 +15,8 @@ import java.util.regex.Pattern;
 @Transactional
 public class TopicService {
 
-    /** URL 에 들어가는 값: 영문 소문자·숫자·하이픈 (한글도 허용하지만 주소가 %ED.. 로 길어진다) */
-    private static final Pattern SLUG = Pattern.compile("^[a-z0-9가-힣]+(-[a-z0-9가-힣]+)*$");
+    /** URL 에 들어가는 값(/posts/{slug}): 영문 소문자·숫자·하이픈만. 화면 이름은 name 에 한글로. */
+    private static final Pattern SLUG = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
 
     private final SpringDataJpaTopicRepository topicRepository;
     private final SpringDataJpaPostRepository postRepository;
