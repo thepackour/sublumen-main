@@ -14,4 +14,5 @@ public interface SpringDataJpaPostRepository extends JpaRepository<Post, Integer
     Page<Post> findAllByDeletedAtIsNull(Pageable pageable);
     Page<Post> findAllByTopicAndDeletedAtIsNull(Topic topic, Pageable pageable);
     Optional<Post> findByIdAndDeletedAtIsNull(Integer id);
+    boolean existsByTopicAndDeletedAtIsNull(Topic topic);
 }

@@ -5,6 +5,7 @@ import com.sublumen.devlog.domain.Tag;
 import com.sublumen.devlog.domain.Topic;
 import com.sublumen.devlog.repository.SpringDataJpaPostRepository;
 import com.sublumen.devlog.repository.SpringDataJpaTagRepository;
+import com.sublumen.devlog.repository.SpringDataJpaTopicRepository;
 import com.sublumen.devlog.web.dto.PostRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,11 +22,14 @@ public class PostService {
 
     private final SpringDataJpaPostRepository postRepository;
     private final SpringDataJpaTagRepository tagRepository;
+    private final SpringDataJpaTopicRepository topicRepository;
 
     public PostService(SpringDataJpaPostRepository postRepository,
-                       SpringDataJpaTagRepository tagRepository) {
+                       SpringDataJpaTagRepository tagRepository,
+                       SpringDataJpaTopicRepository topicRepository) {
         this.postRepository = postRepository;
         this.tagRepository = tagRepository;
+        this.topicRepository = topicRepository;
     }
 
     @Transactional(readOnly = true)
@@ -33,7 +37,7 @@ public class PostService {
         if (topic == null || topic.isBlank()) {
             return postRepository.findAllByDeletedAtIsNull(pageable);
         }
-        return postRepository.findAllByTopicAndDeletedAtIsNull(Topic.fromSlug(topic), pageable);
+        return postRepository.findAllByTopicAndDeletedAtIsNull(topic(topic), pageable);
     }
 
     /** 글을 읽으면 조회수를 하나 올린다. */
@@ -48,7 +52,7 @@ public class PostService {
         requireText(request.getTopic(), "topic");
         Post post = Post.builder()
                 .title(request.getTitle().trim())
-                .topic(Topic.fromSlug(request.getTopic()))
+                .topic(topic(request.getTopic()))
                 .content(request.getContent() == null ? "" : request.getContent())
                 .build();
         post.replaceTags(resolveTags(request.getTags()));
@@ -61,7 +65,7 @@ public class PostService {
             requireText(request.getTitle(), "title");
             post.updateTitle(request.getTitle().trim());
         }
-        if (request.getTopic() != null) post.updateTopic(Topic.fromSlug(request.getTopic()));
+        if (request.getTopic() != null) post.updateTopic(topic(request.getTopic()));
         if (request.getContent() != null) post.updateContent(request.getContent());
         if (request.getTags() != null) post.replaceTags(resolveTags(request.getTags()));
         return post;
@@ -70,6 +74,11 @@ public class PostService {
     /** 소프트 삭제: deleted_at만 채우고 목록·조회에서 뺀다. */
     public void deletePost(Integer id) {
         find(id).setDeletedAt(LocalDateTime.now());
+    }
+
+    private Topic topic(String slug) {
+        return topicRepository.findBySlug(slug.trim()).orElseThrow(
+                () -> new NoSuchElementException("존재하지 않는 주제입니다: " + slug));
     }
 
     private Post find(Integer id) {

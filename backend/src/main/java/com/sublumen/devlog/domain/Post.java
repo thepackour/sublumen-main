@@ -22,8 +22,8 @@ public class Post {
     @Column(length = 100, nullable = false)
     private String title;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20, nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "topic_id", nullable = false)
     private Topic topic;
 
     /** 마크다운 원문. 프론트에서 렌더링한다. */

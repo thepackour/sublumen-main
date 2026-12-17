@@ -7,12 +7,12 @@
       <router-link to="/posts" class="close" aria-label="게시판으로">✕</router-link>
       <nav class="tabs">
         <router-link
-          v-for="t in TOPICS"
+          v-for="t in topics"
           :key="t.slug"
           :to="`/posts/${t.slug}`"
           class="tab"
           :class="{ on: t.slug === topic }"
-        >{{ t.label }}</router-link>
+        >{{ t.name }}</router-link>
       </nav>
     </header>
 
@@ -21,13 +21,20 @@
 </template>
 
 <script>
-import { TOPICS } from '../../api/topics';
+import { fetchTopics } from '../../api/topics';
 
 export default {
   name: 'NotePaper',
   props: { topic: { type: String, required: true } },
   data() {
-    return { TOPICS };
+    return { topics: [] };
+  },
+  async created() {
+    try {
+      this.topics = await fetchTopics();
+    } catch (e) {
+      this.topics = [];
+    }
   },
 };
 </script>
@@ -38,7 +45,7 @@ export default {
   --line: 32px;
   --margin: 76px;
   position: relative;
-  width: min(780px, calc(100% - 32px));
+  width: min(1000px, calc(100% - 32px));
   min-height: calc(100% - 9vh);
   margin: 6vh auto 3vh;
   padding: calc(var(--line) * 2) 48px calc(var(--line) * 3) calc(var(--margin) + 28px);
@@ -47,11 +54,11 @@ export default {
   background-color: #f6f1e5;
   background-image:
     linear-gradient(to right, transparent calc(var(--margin) - 1px), rgba(204, 78, 70, 0.6) calc(var(--margin) - 1px), rgba(204, 78, 70, 0.6) var(--margin), transparent var(--margin)),
-    repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--line) - 1px), rgba(86, 116, 160, 0.2) calc(var(--line) - 1px), rgba(86, 116, 160, 0.2) var(--line)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='32'%3E%3Crect y='31' width='3' height='1' fill='%23566fa0' fill-opacity='0.16'/%3E%3C/svg%3E"),
     radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.5), transparent 60%);
   background-position: 0 0, 0 0, 0 0;
   background-repeat: no-repeat, repeat, no-repeat;
-  background-size: 100% 100%, 100% 100%, 100% 100%;
+  background-size: 100% 100%, 6px var(--line), 100% 100%;
   border-radius: 3px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
   font-size: 16px;

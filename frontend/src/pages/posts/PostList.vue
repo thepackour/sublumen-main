@@ -32,27 +32,29 @@
 <script>
 import NotePaper from './NotePaper.vue';
 import { listPosts } from '../../api/posts';
-import { topicLabel } from '../../api/topics';
+import { fetchTopics } from '../../api/topics';
 import { formatDate } from '../../utils/quad';
 
 export default {
   name: 'PostList',
   components: { NotePaper },
   data() {
-    return { posts: [], total: 0, pages: 1, loaded: false, error: false };
+    return { topics: [], posts: [], total: 0, pages: 1, loaded: false, error: false };
   },
   computed: {
     topic() {
       return this.$route.params.topic;
     },
     label() {
-      return topicLabel(this.topic);
+      const t = this.topics.find((x) => x.slug === this.topic);
+      return t ? t.name : '';
     },
     page() {
       return Math.max(0, (parseInt(this.$route.query.page, 10) || 1) - 1);
     },
   },
   async created() {
+    fetchTopics().then((t) => (this.topics = t), () => {});
     try {
       const res = await listPosts(this.topic, { page: this.page, size: 10 });
       this.posts = res.content;

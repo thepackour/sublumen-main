@@ -12,7 +12,7 @@
         @pointerleave="onLeave(s.slug, $event)"
         @click.stop="onSheet(s.slug)"
       >
-        <div class="ink" :class="`ink-${s.slug}`">
+        <div class="ink" :class="`ink-${s.slot}`">
           <template v-if="latest[s.slug]">
             <p class="date">{{ short(latest[s.slug].createdAt) }}</p>
             <p class="title">{{ latest[s.slug].title }}</p>
@@ -52,12 +52,14 @@ import DeskScene from '../../components/DeskScene.vue';
 import wide from '../../assets/hero/board-wide.webp';
 import tall from '../../assets/hero/board-tall.webp';
 import hits from '../../assets/hero/hits.json';
-import { TOPICS } from '../../api/topics';
+import { fetchTopics } from '../../api/topics';
 import { latestByTopic } from '../../api/posts';
 import { quadMatrix } from '../../utils/quad';
 
 const SHEET_W = 300;
 const SHEET_H = 402; // 렌더 속 종이 비율 0.175 : 0.235
+// 렌더(hits.json)에 있는 큰 종이 세 장의 이름, 왼쪽부터
+const SLOTS = ['monologue', 'diary', 'society'];
 
 export default {
   name: 'BoardPage',
@@ -69,13 +71,21 @@ export default {
       focus: { wide: [0.5, 0.5], tall: [0.5, 0.5] },
       SHEET_W,
       SHEET_H,
-      sheets: [],
+      slots: [],
+      topics: [],
       active: null,
       latest: {},
       loaded: false,
     };
   },
   computed: {
+    // 앞의 주제 세 개가 렌더 속 큰 종이 세 장에 순서대로 붙는다
+    sheets() {
+      return this.topics
+        .slice(0, SLOTS.length)
+        .map((t, i) => ({ ...t, label: t.name, slot: i, ...this.slots[i] }))
+        .filter((s) => s.matrix);
+    },
     topic() {
       return this.$route.params.topic || null;
     },
@@ -83,7 +93,12 @@ export default {
   async created() {
     // 마우스가 없는 기기: 첫 탭은 주제 이름, 두 번째 탭에 들어간다
     this.touch = window.matchMedia('(hover: none)').matches;
-    this.latest = await latestByTopic(TOPICS.map((t) => t.slug));
+    try {
+      this.topics = await fetchTopics();
+    } catch (e) {
+      this.topics = [];
+    }
+    this.latest = await latestByTopic(this.topics.slice(0, SLOTS.length).map((t) => t.slug));
     this.loaded = true;
   },
   mounted() {
@@ -99,12 +114,11 @@ export default {
     onLayout({ tall: isTall, toInner }) {
       const quads = (isTall ? hits.tall : hits.wide).board;
       if (!quads) return;
-      this.sheets = TOPICS.map((t) => {
-        const pts = quads[t.slug].map(toInner);
+      this.slots = SLOTS.map((key) => {
+        const pts = quads[key].map(toInner);
         const top = (pts[0][1] + pts[1][1]) / 2;
         const cx = (pts[0][0] + pts[1][0]) / 2;
         return {
-          ...t,
           matrix: quadMatrix(SHEET_W, SHEET_H, pts),
           labelPos: { left: `${cx}px`, top: `${top}px` },
         };
@@ -164,9 +178,9 @@ export default {
 .ink p {
   margin: 0;
 }
-.ink-monologue { color: #23283a; transform: rotate(-0.6deg); }
-.ink-diary { color: #1d2f52; transform: rotate(0.5deg); }
-.ink-society { color: #3a2420; transform: rotate(-0.3deg); }
+.ink-0 { color: #23283a; transform: rotate(-0.6deg); }
+.ink-1 { color: #1d2f52; transform: rotate(0.5deg); }
+.ink-2 { color: #3a2420; transform: rotate(-0.3deg); }
 .date {
   font-size: 26px;
   line-height: 1;

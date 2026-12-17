@@ -32,7 +32,7 @@
 <script>
 import NotePaper from './NotePaper.vue';
 import { getPost, listPosts } from '../../api/posts';
-import { topicLabel } from '../../api/topics';
+import { fetchTopics } from '../../api/topics';
 import { formatDate } from '../../utils/quad';
 import { renderMarkdown } from '../../utils/markdown';
 
@@ -40,20 +40,22 @@ export default {
   name: 'PostView',
   components: { NotePaper },
   data() {
-    return { post: null, others: [], error: '' };
+    return { topics: [], post: null, others: [], error: '' };
   },
   computed: {
     topic() {
       return this.$route.params.topic;
     },
     label() {
-      return topicLabel(this.topic);
+      const t = this.topics.find((x) => x.slug === this.topic);
+      return t ? t.name : '';
     },
     html() {
       return this.post ? renderMarkdown(this.post.content || '') : '';
     },
   },
   async created() {
+    fetchTopics().then((t) => (this.topics = t), () => {});
     const id = this.$route.params.id;
     try {
       this.post = await getPost(id);
