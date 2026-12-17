@@ -5,7 +5,8 @@
     <header class="head">
       <router-link to="/posts" class="brand">sublumen · 블로그</router-link>
       <router-link to="/posts" class="close" aria-label="게시판으로">✕</router-link>
-      <nav class="tabs">
+      <router-link v-if="canWrite" :to="writeLink" class="write-link">+ 새 글</router-link>
+      <nav v-if="nav" class="tabs">
         <router-link
           v-for="t in topics"
           :key="t.slug"
@@ -22,12 +23,21 @@
 
 <script>
 import { fetchTopics } from '../../api/topics';
+import { hasToken } from '../../api/admin';
 
 export default {
   name: 'NotePaper',
-  props: { topic: { type: String, required: true } },
+  props: {
+    topic: { type: String, default: '' },
+    nav: { type: Boolean, default: true }, // 주제 탭
+  },
   data() {
-    return { topics: [] };
+    return { topics: [], canWrite: hasToken() };
+  },
+  computed: {
+    writeLink() {
+      return this.topic ? { path: '/posts/write', query: { topic: this.topic } } : '/posts/write';
+    },
   },
   async created() {
     try {
@@ -110,6 +120,18 @@ export default {
   color: #8c8272;
   text-decoration: none;
   font-size: 18px;
+}
+.paper .write-link {
+  position: absolute;
+  right: 36px;
+  top: 0;
+  height: var(--line);
+  font-size: 13px;
+  color: #8c8272;
+  text-decoration: none;
+}
+.paper .write-link:hover {
+  color: #1f4b8f;
 }
 .paper .close:hover {
   color: #2a2722;

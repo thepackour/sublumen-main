@@ -47,6 +47,9 @@ var defaultTopics = []Topic{
 	{Slug: "society", Name: "사회", SortOrder: 3},
 }
 
+// /posts/write 처럼 프론트 주소에 쓰는 이름은 주제 slug 로 못 쓴다
+var reservedSlugs = map[string]bool{"write": true, "edit": true, "new": true}
+
 var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 type Topic struct {
@@ -161,6 +164,9 @@ func cleanSlug(v *string) (string, error) {
 	}
 	if len(s) > 40 || !slugRe.MatchString(s) {
 		return "", badRequest("slug 는 영문 소문자, 숫자, 하이픈으로 40자 이하여야 합니다.")
+	}
+	if reservedSlugs[s] {
+		return "", badRequest("%s 는 사이트 주소에 쓰여서 주제 이름으로 쓸 수 없습니다.", s)
 	}
 	return s, nil
 }
