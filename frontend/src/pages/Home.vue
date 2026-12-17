@@ -36,7 +36,7 @@ export default {
   },
   methods: {
     go(key) {
-      if (key === 'board') this.$router.push('/blog/');
+      if (key === 'board') this.$router.push('/posts');
       else window.location.href = LINKS[key];
     },
   },

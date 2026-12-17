@@ -32,6 +32,9 @@
         <span class="label" :class="{ on: hover === 'laptop' }" :style="labels.laptop">포트폴리오</span>
         <span class="label" :class="{ on: hover === 'notebook' }" :style="labels.notebook">개발 일지</span>
       </template>
+
+      <!-- 렌더 위에 붙는 것들 (사진과 같이 움직인다). 좌표는 layout 이벤트의 toInner 로 계산 -->
+      <slot name="plate" />
     </div>
 
     <!-- 빛 속에 떠 있는 문구 (먼지와 같은 깊이로 움직인다) -->
@@ -77,7 +80,7 @@ export default {
     clips: { type: Object, default: () => ({}) },
     phrase: { type: String, default: '' },
   },
-  emits: ['go'],
+  emits: ['go', 'layout'],
   data() {
     return { hover: null, state: 'idle', playing: null, labels: null, phrasePos: null, fadeClass: '' };
   },
@@ -204,6 +207,7 @@ export default {
       this.$refs.img.style.objectPosition = pos;
       Object.values(this.videos).forEach((v) => v && (v.style.objectPosition = pos));
       this.placeOverlays();
+      this.$emit('layout', { tall, toInner: this.toInner, view: this.view });
     },
 
     // 렌더 좌표(0~1) → 화면 좌표 / plate 안쪽 좌표

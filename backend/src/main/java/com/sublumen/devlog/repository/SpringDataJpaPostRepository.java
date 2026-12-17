@@ -1,6 +1,7 @@
 package com.sublumen.devlog.repository;
 
 import com.sublumen.devlog.domain.Post;
+import com.sublumen.devlog.domain.Topic;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +11,7 @@ import java.util.Optional;
 
 @Repository
 public interface SpringDataJpaPostRepository extends JpaRepository<Post, Integer> {
-    public Page<Post> findAllByDeletedAtIsNull(Pageable pageable);
-    public Optional<Post> findById(Integer id);
+    Page<Post> findAllByDeletedAtIsNull(Pageable pageable);
+    Page<Post> findAllByTopicAndDeletedAtIsNull(Topic topic, Pageable pageable);
+    Optional<Post> findByIdAndDeletedAtIsNull(Integer id);
 }

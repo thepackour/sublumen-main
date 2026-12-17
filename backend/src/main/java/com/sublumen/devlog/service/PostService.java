@@ -1,10 +1,9 @@
 package com.sublumen.devlog.service;
 
 import com.sublumen.devlog.domain.Post;
-import com.sublumen.devlog.domain.PostTag;
 import com.sublumen.devlog.domain.Tag;
+import com.sublumen.devlog.domain.Topic;
 import com.sublumen.devlog.repository.SpringDataJpaPostRepository;
-import com.sublumen.devlog.repository.SpringDataJpaPostTagRepository;
 import com.sublumen.devlog.repository.SpringDataJpaTagRepository;
 import com.sublumen.devlog.web.dto.PostRequest;
 import org.springframework.data.domain.Page;
@@ -13,10 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @Service
 @Transactional
@@ -24,69 +21,75 @@ public class PostService {
 
     private final SpringDataJpaPostRepository postRepository;
     private final SpringDataJpaTagRepository tagRepository;
-    private final SpringDataJpaPostTagRepository postTagRepository;
 
-    public PostService(
-            SpringDataJpaPostRepository postRepository,
-            SpringDataJpaTagRepository tagRepository,
-            SpringDataJpaPostTagRepository postTagRepository) {
+    public PostService(SpringDataJpaPostRepository postRepository,
+                       SpringDataJpaTagRepository tagRepository) {
         this.postRepository = postRepository;
         this.tagRepository = tagRepository;
-        this.postTagRepository = postTagRepository;
     }
 
-    public Page<Post> getPosts(Pageable pageable) {
-        return postRepository.findAllByDeletedAtIsNull(pageable);
+    @Transactional(readOnly = true)
+    public Page<Post> getPosts(String topic, Pageable pageable) {
+        if (topic == null || topic.isBlank()) {
+            return postRepository.findAllByDeletedAtIsNull(pageable);
+        }
+        return postRepository.findAllByTopicAndDeletedAtIsNull(Topic.fromSlug(topic), pageable);
     }
 
-    public Post getPost(Integer id) {
-        return postRepository.findById(id).orElseThrow(
-                () -> new NoSuchElementException("존재하지 않는 데이터입니다.")
-        );
+    /** 글을 읽으면 조회수를 하나 올린다. */
+    public Post readPost(Integer id) {
+        Post post = find(id);
+        post.increaseViews();
+        return post;
     }
 
     public Post createPost(PostRequest request) {
+        requireText(request.getTitle(), "title");
+        requireText(request.getTopic(), "topic");
         Post post = Post.builder()
-                .title(request.getTitle())
-                .content(request.getContent())
+                .title(request.getTitle().trim())
+                .topic(Topic.fromSlug(request.getTopic()))
+                .content(request.getContent() == null ? "" : request.getContent())
                 .build();
-        Post res = postRepository.save(post);
-        addTags(request, res);
-        return post;
+        post.replaceTags(resolveTags(request.getTags()));
+        return postRepository.save(post);
     }
 
     public Post updatePost(Integer id, PostRequest request) {
-        Post post = postRepository.findById(id).orElseThrow( () ->
-                new NoSuchElementException("존재하지 않는 데이터입니다.") );
-        post.updateTitle(request.getTitle());
-        post.updateContent(request.getContent());
-        postTagRepository.deletePostTagByPostId(post.getId());
-        addTags(request, post);
+        Post post = find(id);
+        if (request.getTitle() != null) {
+            requireText(request.getTitle(), "title");
+            post.updateTitle(request.getTitle().trim());
+        }
+        if (request.getTopic() != null) post.updateTopic(Topic.fromSlug(request.getTopic()));
+        if (request.getContent() != null) post.updateContent(request.getContent());
+        if (request.getTags() != null) post.replaceTags(resolveTags(request.getTags()));
         return post;
     }
 
+    /** 소프트 삭제: deleted_at만 채우고 목록·조회에서 뺀다. */
     public void deletePost(Integer id) {
-        Post post = postRepository.findById(id).orElseThrow( () ->
-                new NoSuchElementException("존재하지 않는 데이터입니다.") );
-        post.setDeletedAt(LocalDateTime.now());
+        find(id).setDeletedAt(LocalDateTime.now());
     }
 
+    private Post find(Integer id) {
+        return postRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(
+                () -> new NoSuchElementException("존재하지 않는 글입니다."));
+    }
 
-    private void addTags(PostRequest request, Post post) {
-        List<Tag> tags = new ArrayList<>();
-        if (request.getTags() == null) request.setTags(new ArrayList<>());
+    private List<Tag> resolveTags(List<String> names) {
+        if (names == null) return List.of();
+        return names.stream()
+                .map(String::trim)
+                .filter(n -> !n.isEmpty())
+                .distinct()
+                .map(n -> tagRepository.getTagByName(n).orElseGet(() -> tagRepository.save(new Tag(n))))
+                .toList();
+    }
 
-        for (String tagStr : request.getTags()) {
-            Optional<Tag> opTag = tagRepository.getTagByName(tagStr);
-            if (opTag.isPresent()) {
-                tags.add(opTag.get());
-            } else {
-                tags.add(tagRepository.save(new Tag(tagStr)));
-            }
-        }
-        for (Tag tag : tags) {
-            PostTag postTag = new PostTag(post, tag);
-            postTagRepository.save(postTag);
+    private static void requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + "는 비어 있을 수 없습니다.");
         }
     }
 }

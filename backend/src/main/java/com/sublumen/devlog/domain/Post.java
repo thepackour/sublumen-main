@@ -1,12 +1,12 @@
 package com.sublumen.devlog.domain;
 
-import com.sublumen.devlog.web.dto.PostRequest;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CurrentTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -19,15 +19,23 @@ public class Post {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(length = 50)
+    @Column(length = 100, nullable = false)
     private String title;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20, nullable = false)
+    private Topic topic;
+
+    /** 마크다운 원문. 프론트에서 렌더링한다. */
+    @Lob
     private String content;
 
+    @Builder.Default
     private Long views = 0L;
 
-    @OneToMany(mappedBy = "post", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    private List<PostTag> postTags;
+    @Builder.Default
+    @OneToMany(mappedBy = "post", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PostTag> postTags = new ArrayList<>();
 
     @CurrentTimestamp
     @Column(name = "created_at", updatable = false)
@@ -46,17 +54,22 @@ public class Post {
         return ++(this.views);
     }
 
-    public void updateTitle(PostRequest request) {
-        this.title = request.getTitle();
-    }
     public void updateTitle(String title) {
         this.title = title;
     }
 
-    public void updateContent(PostRequest request) {
-        this.content = request.getContent();
-    }
     public void updateContent(String content) {
         this.content = content;
+    }
+
+    public void updateTopic(Topic topic) {
+        this.topic = topic;
+    }
+
+    public void replaceTags(List<Tag> tags) {
+        this.postTags.clear();
+        for (Tag tag : tags) {
+            this.postTags.add(new PostTag(this, tag));
+        }
     }
 }
