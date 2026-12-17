@@ -2,7 +2,6 @@
 // VUE_APP_API_BASE 가 없으면 같은 도메인의 /api 를 부른다.
 // VUE_APP_MOCK=1 로 빌드하면 백엔드 없이 예시 글로 화면을 볼 수 있다.
 const BASE = (process.env.VUE_APP_API_BASE || '').replace(/\/$/, '');
-const MOCK = process.env.VUE_APP_MOCK === '1';
 
 async function request(path) {
   const res = await fetch(`${BASE}/api/posts${path}`, { headers: { Accept: 'application/json' } });
@@ -16,7 +15,7 @@ async function request(path) {
 
 // { content: [{ id, topic, title, excerpt, views, tags, createdAt }], totalPages, number, totalElements }
 export async function listPosts(topic, { page = 0, size = 10 } = {}) {
-  if (MOCK) return (await import('./mock')).listPosts(topic, { page, size });
+  if (process.env.VUE_APP_MOCK === '1') return (await import('./mock')).listPosts(topic, { page, size });
   const q = new URLSearchParams({ page, size });
   if (topic) q.set('topic', topic);
   return request(`/?${q}`);
@@ -24,7 +23,7 @@ export async function listPosts(topic, { page = 0, size = 10 } = {}) {
 
 // { id, topic, title, content(마크다운), views, tags, createdAt, updatedAt }
 export async function getPost(id) {
-  if (MOCK) return (await import('./mock')).getPost(id);
+  if (process.env.VUE_APP_MOCK === '1') return (await import('./mock')).getPost(id);
   return request(`/${encodeURIComponent(id)}`);
 }
 
