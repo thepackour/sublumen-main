@@ -330,33 +330,93 @@ rp.color_ramp.elements[1].position = 0.08; rp.color_ramp.elements[1].color = (0.
 l.new(tc2.outputs['Object'], wv.inputs['Vector']); l.new(wv.outputs['Fac'], rp.inputs['Fac'])
 l.new(rp.outputs['Color'], b.inputs['Base Color'])
 b.inputs['Roughness'].default_value = 0.8
-paper_kinds = [paper, ink, bsdf_mat('yellow', (0.92, 0.80, 0.35), 0.7), bsdf_mat('kraft', (0.55, 0.42, 0.28), 0.8),
-               bsdf_mat('white', (0.9, 0.9, 0.88), 0.7), bsdf_mat('photo', (0.15, 0.16, 0.18), 0.25, coat=0.6)]
+yellow = bsdf_mat('yellow', (0.92, 0.80, 0.35), 0.7)
+kraft = bsdf_mat('kraft', (0.55, 0.42, 0.28), 0.8)
+white = bsdf_mat('white', (0.9, 0.9, 0.88), 0.7)
+
+# 무광 인화 사진: 흰 테두리 + 노을 풍경처럼 보이는 그라데이션 (광택 없음)
+photo, n, l = mat('photo')
+b = n['Principled BSDF']
+tc3 = n.new('ShaderNodeTexCoord')
+sep3 = n.new('ShaderNodeSeparateXYZ')
+l.new(tc3.outputs['Generated'], sep3.inputs['Vector'])
+pr = n.new('ShaderNodeValToRGB')
+els = pr.color_ramp.elements
+els[0].position = 0.0; els[0].color = (0.05, 0.05, 0.06, 1)
+els[1].position = 0.38; els[1].color = (0.16, 0.11, 0.08, 1)
+e = els.new(0.42); e.color = (0.75, 0.42, 0.20, 1)
+e = els.new(0.70); e.color = (0.55, 0.45, 0.50, 1)
+e = els.new(1.0); e.color = (0.30, 0.36, 0.48, 1)
+nz3 = n.new('ShaderNodeTexNoise'); nz3.inputs['Scale'].default_value = 6
+mx3 = n.new('ShaderNodeMath'); mx3.operation = 'MULTIPLY_ADD'
+mx3.inputs[1].default_value = 0.06
+l.new(nz3.outputs['Fac'], mx3.inputs[0]); l.new(sep3.outputs['Y'], mx3.inputs[2])
+l.new(mx3.outputs['Value'], pr.inputs['Fac'])
+l.new(pr.outputs['Color'], b.inputs['Base Color'])
+b.inputs['Roughness'].default_value = 0.62
+b.inputs['Specular IOR Level'].default_value = 0.3
+
 pin_cols = [(0.6, 0.05, 0.04), (0.05, 0.2, 0.55), (0.8, 0.65, 0.1), (0.9, 0.9, 0.9), (0.1, 0.45, 0.2)]
-for i in range(17):
-    w = random.choice([0.10, 0.13, 0.148, 0.21, 0.076, 0.09])
-    h = w * random.choice([1.41, 1.0, 0.75, 1.3])
-    x = random.uniform(-BW / 2 + w / 2 - 0.02, BW / 2 - w / 2 + 0.02)
-    y = random.uniform(-BH / 2 + h / 2 - 0.02, BH / 2 - h / 2 + 0.02)
-    m = random.choice(paper_kinds) if w > 0.08 else paper_kinds[2]
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=8, size=1, location=(x, y, 0.0065 + i * 0.0007))
+pin_mats = [bsdf_mat(f'pin{i}', c, 0.25, coat=0.8) for i, c in enumerate(pin_cols)]
+layer = [0]
+
+def sheet(name, w, h, x, y, rot, m, pins=((0.0, 0.42),), pin_col=None):
+    """게시판에 종이 한 장. pins: 종이 크기 기준 상대 위치 (0,0 가운데)."""
+    layer[0] += 1
+    z = 0.0065 + layer[0] * 0.0007
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=8, size=1, location=(x, y, z))
     pp = bpy.context.object
+    pp.name = name
     pp.scale = (w, h, 1)
-    pp.rotation_euler = (0, 0, math.radians(random.uniform(-12, 12)))
+    pp.rotation_euler = (0, 0, math.radians(rot))
     pp.parent = board
-    # 살짝 말린 종이
     pp.modifiers.new('solid', 'SOLIDIFY').thickness = 0.0002
     pp.data.materials.append(m)
     bpy.ops.object.shade_flat()
-    # 핀
-    pc = random.choice(pin_cols)
-    pm = bsdf_mat('pin', pc, 0.25, coat=0.8)
-    for k in range(1 if random.random() < 0.7 else 2):
-        px = x + (random.uniform(-0.3, 0.3) * w if k == 0 else w * 0.35)
-        py = y + h * 0.4
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0055, location=(px, py, 0.0065 + i * 0.0007 + 0.003), segments=16, ring_count=8)
-        pin = bpy.context.object; pin.scale = (1, 1, 0.75); pin.parent = board; pin.data.materials.append(pm)
+    c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    for (u, v) in pins:
+        px = x + (u * w) * c - (v * h) * s_
+        py = y + (u * w) * s_ + (v * h) * c
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0055, location=(px, py, z + 0.003), segments=16, ring_count=8)
+        pin = bpy.context.object; pin.scale = (1, 1, 0.75); pin.parent = board
+        pin.data.materials.append(pin_col or random.choice(pin_mats))
         bpy.ops.object.shade_smooth()
+    return pp
+
+# 장식 종이 (뒤에 깔리는 것부터)
+sheet('deco', 0.13, 0.10, -0.36, 0.20, 6, kraft)
+sheet('deco', 0.09, 0.09, -0.17, 0.235, -8, yellow)
+sheet('deco', 0.10, 0.075, 0.05, 0.245, 3, white, pins=((-0.3, 0.38), (0.3, 0.38)))
+sheet('deco', 0.076, 0.076, 0.19, 0.225, 10, yellow)
+sheet('deco', 0.13, 0.09, 0.37, 0.215, -5, white)
+sheet('deco', 0.09, 0.12, 0.43, -0.20, 4, kraft)
+sheet('deco', 0.076, 0.076, -0.43, -0.22, -9, yellow)
+sheet('deco', 0.10, 0.07, 0.14, -0.27, -4, white)
+# 사진: 흰 테두리 위에 인화면, 핀은 위쪽 하나
+sheet('photo_border', 0.105, 0.13, -0.075, 0.175, -4, white, pins=((0.0, 0.43),), pin_col=pin_mats[3])
+layer[0] += 1
+bpy.ops.mesh.primitive_plane_add(size=1, location=(-0.075, 0.172, 0.0065 + layer[0] * 0.0007))
+ph = bpy.context.object; ph.scale = (0.091, 0.105, 1); ph.rotation_euler = (0, 0, math.radians(-4)); ph.parent = board
+ph.data.materials.append(photo)
+
+# 주제 종이 3장 (줄 공책 낱장). 이름은 프론트의 주제 키와 같다.
+# 주제 종이 밑에 깔린 것들
+sheet('deco', 0.15, 0.11, -0.16, -0.17, 14, white, pins=())
+sheet('deco', 0.12, 0.16, 0.16, 0.06, -11, kraft, pins=((0.3, 0.42),))
+sheet('deco', 0.10, 0.10, 0.40, 0.06, 15, yellow)
+sheet('deco', 0.14, 0.10, -0.40, -0.02, -13, white, pins=((-0.35, 0.4),))
+TOPIC_SHEETS = [
+    ('topic_monologue', -0.255, -0.035, -6.0),
+    ('topic_diary', 0.01, -0.075, 3.5),
+    ('topic_society', 0.275, -0.025, -4.5),
+]
+TOPIC_W, TOPIC_H = 0.175, 0.235
+for name, x, y, rot in TOPIC_SHEETS:
+    sheet(name, TOPIC_W, TOPIC_H, x, y, rot, ink, pins=((0.0, 0.45),))
+# 주제 종이 모서리를 살짝 덮는 것들 (글씨 자리는 비운다)
+sheet('deco', 0.07, 0.07, -0.135, 0.075, 18, yellow, pins=((0.0, 0.3),))
+sheet('deco', 0.09, 0.06, 0.135, -0.19, -14, white, pins=((0.3, 0.3),))
+sheet('deco', 0.06, 0.06, 0.37, 0.09, -20, yellow, pins=((0.0, 0.3),))
 
 # 게시판을 비추는 아주 약한 빛 (창에서 튄 빛)
 bpy.ops.object.light_add(type='SPOT', location=(0.15, -0.35, 0.95))
@@ -520,6 +580,18 @@ elif MODE == 'hit':
         'notebook': hull(descendants(stack)),
         'aspect': W / H,
     }
+    # 게시판 화면에서 주제 종이 네 모서리 (왼위, 오위, 오아래, 왼아래) 이미지 좌표
+    apply(pose_board())
+    bpy.context.view_layer.update()
+    topics = {}
+    for name, *_ in TOPIC_SHEETS:
+        o = bpy.data.objects[name]
+        q = []
+        for (u, v) in [(-0.5, 0.5), (0.5, 0.5), (0.5, -0.5), (-0.5, -0.5)]:
+            c = world_to_camera_view(scene, cam, o.matrix_world @ Vector((u, v, 0.0003)))
+            q.append((round(c.x, 4), round(1 - c.y, 4)))
+        topics[name.replace('topic_', '')] = q
+    res['board'] = topics
     json.dump(res, open(OUT, 'w'))
     print(json.dumps(res)[:300])
 
@@ -570,5 +642,8 @@ elif MODE == 'clip':
         piv.keyframe_insert('rotation_euler', frame=26)
         piv.rotation_euler = (0, math.radians(-178), 0)
         piv.keyframe_insert('rotation_euler', frame=42)
+    # CLIP_END=12 처럼 주면 앞부분만 다시 렌더한다 (뒷부분은 예전 프레임을 재사용할 때)
+    if os.environ.get('CLIP_END'):
+        scene.frame_end = min(scene.frame_end, int(os.environ['CLIP_END']))
     bpy.ops.render.render(animation=True)
 print('done', MODE, OUT)
