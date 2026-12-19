@@ -52,3 +52,24 @@ export async function getPost(id) {
   }
   return { ...p, updatedAt: p.createdAt };
 }
+
+// 글쓰기 흉내 (토큰은 아무 값이나 통과, 'wrong' 만 거절)
+export async function adminSend(method, path, body, token) {
+  await wait();
+  if (!token || token === 'wrong') {
+    const err = new Error('권한이 없습니다.');
+    err.status = 401;
+    throw err;
+  }
+  if (path === '/auth/check') return null;
+  const id = Number(path.split('/')[2]);
+  if (method === 'POST') {
+    const p = { ...body, id: Math.max(...POSTS.map((x) => x.id)) + 1, views: 0, createdAt: new Date().toISOString() };
+    POSTS.push(p);
+    return p;
+  }
+  const p = POSTS.find((x) => x.id === id);
+  if (method === 'PATCH') return Object.assign(p, body);
+  POSTS.splice(POSTS.indexOf(p), 1);
+  return null;
+}
