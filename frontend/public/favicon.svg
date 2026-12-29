@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 일식: 속은 비우고, 테두리에서 바깥으로 빛이 번진다 -->
+  <style>
+    .rim { stop-color: #d08a1c }
+    .glow { stop-color: #e2a02e }
+    @media (prefers-color-scheme: dark) {
+      .rim { stop-color: #ffe9b8 }
+      .glow { stop-color: #ffc45a }
+    }
+  </style>
+  <radialGradient id="g">
+    <stop class="rim" offset=".6" stop-opacity="0"/>
+    <stop class="rim" offset=".655"/>
+    <stop class="rim" offset=".73"/>
+    <stop class="glow" offset=".79" stop-opacity=".55"/>
+    <stop class="glow" offset=".87" stop-opacity=".24"/>
+    <stop class="glow" offset=".94" stop-opacity=".08"/>
+    <stop class="glow" offset="1" stop-opacity="0"/>
+  </radialGradient>
+  <circle cx="16" cy="16" r="16" fill="url(#g)"/>
+</svg>
