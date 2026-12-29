@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <!-- 일식: 속은 비우고, 테두리에서 바깥으로 빛이 번진다 -->
   <style>
-    .rim { stop-color: #d08a1c }
-    .glow { stop-color: #e2a02e }
+    .rim { stop-color: #5f6368 }
+    .glow { stop-color: #80868b }
     @media (prefers-color-scheme: dark) {
-      .rim { stop-color: #ffe9b8 }
-      .glow { stop-color: #ffc45a }
+      .rim { stop-color: #ffffff }
+      .glow { stop-color: #c9d3e6 }
     }
   </style>
   <radialGradient id="g">
